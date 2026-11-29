@@ -81,14 +81,14 @@ static void TestPolicyAndCache(void) {
     CHECK([first.document[@"unattributed"] isEqual:@"allow"]);
     CHECK([first.document[@"rules"] count] == 0 && [first.document[@"globalRules"] count] == 0);
     NSFlowEvaluation telemetry = [first evaluateIdentity:NSAppleSystemTelemetryIdentities().firstObject
-                                             direction:NSFlowDirectionOutbound
-                                           destination:@{}
-                                                socket:YES];
+                                               direction:NSFlowDirectionOutbound
+                                             destination:@{}
+                                                  socket:YES];
     CHECK(telemetry.disposition == NSFlowDrop && telemetry.reason == NSFlowReasonSystem);
     NSFlowEvaluation system = [first evaluateIdentity:@".com.apple.networkd"
-                                          direction:NSFlowDirectionOutbound
-                                        destination:@{}
-                                             socket:YES];
+                                            direction:NSFlowDirectionOutbound
+                                          destination:@{}
+                                               socket:YES];
     CHECK(system.disposition == NSFlowAllow && system.reason == NSFlowReasonSystem);
     CHECK(first == NSReadPolicy(NULL));
     SaveRule(@"test.app", @"block");
