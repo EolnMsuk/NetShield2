@@ -62,8 +62,8 @@ static NSString *NSAppActionForDirection(id value, NSFlowDirection direction) {
         @"globalRuleGeneration" : NSUUID.UUID.UUIDString,
         @"allowAppleSystemProcesses" : @YES,
         @"allowThirdPartyProcesses" : @NO,
-        @"blockAppleSystemTelemetry" : @NO,
-        @"appleSystemTelemetryIntroduced" : @NO,
+        @"blockAppleSystemTelemetry" : @YES,
+        @"appleSystemTelemetryIntroduced" : @YES,
         @"filterSockets" : @YES
     };
 }

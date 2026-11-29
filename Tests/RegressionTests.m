@@ -69,11 +69,27 @@ static void TestPolicyAndCache(void) {
     CHECK(first != nil);
     CHECK(NSBoolean(first.document[@"blockAppleSystemTelemetry"]));
     CHECK(NSBoolean(first.document[@"appleSystemTelemetryIntroduced"]));
+    CHECK([first.document[@"blockAppleSystemTelemetry"] boolValue]);
+    CHECK([first.document[@"appleSystemTelemetryIntroduced"] boolValue]);
     CHECK(NSBoolean(first.document[@"allowThirdPartyProcesses"]));
     CHECK(!NSThirdPartyTrafficEnabled(first.document));
     NSPolicy *revalidated = [NSPolicy policyWithDocument:first.document error:NULL];
     CHECK(revalidated && [revalidated.document isEqual:first.document]);
     CHECK([first.document[@"filterSockets"] boolValue]);
+    CHECK([first.document[@"allowAppleSystemProcesses"] boolValue]);
+    CHECK([first.document[@"default"] isEqual:@"ask"]);
+    CHECK([first.document[@"unattributed"] isEqual:@"allow"]);
+    CHECK([first.document[@"rules"] count] == 0 && [first.document[@"globalRules"] count] == 0);
+    NSFlowEvaluation telemetry = [first evaluateIdentity:NSAppleSystemTelemetryIdentities().firstObject
+                                             direction:NSFlowDirectionOutbound
+                                           destination:@{}
+                                                socket:YES];
+    CHECK(telemetry.disposition == NSFlowDrop && telemetry.reason == NSFlowReasonSystem);
+    NSFlowEvaluation system = [first evaluateIdentity:@".com.apple.networkd"
+                                          direction:NSFlowDirectionOutbound
+                                        destination:@{}
+                                             socket:YES];
+    CHECK(system.disposition == NSFlowAllow && system.reason == NSFlowReasonSystem);
     CHECK(first == NSReadPolicy(NULL));
     SaveRule(@"test.app", @"block");
     CHECK(![NSReadPolicy(NULL) allowsIdentity:@"test.app" direction:NSFlowDirectionOutbound]);
@@ -105,8 +121,8 @@ static void TestAppleSystemTransitions(void) {
     NSString *savedIdentity = telemetry[0], *unsavedIdentity = telemetry[1];
     NSDictionary *mixed = @{@"inbound" : @"block", @"outbound" : @"allow"};
     NSMutableDictionary *upgrade = [[NSPolicy defaultDocument] mutableCopy];
-    CHECK(![upgrade[@"blockAppleSystemTelemetry"] boolValue] &&
-          ![upgrade[@"appleSystemTelemetryIntroduced"] boolValue]);
+    CHECK([upgrade[@"blockAppleSystemTelemetry"] boolValue] &&
+          [upgrade[@"appleSystemTelemetryIntroduced"] boolValue]);
     [upgrade removeObjectForKey:@"blockAppleSystemTelemetry"];
     [upgrade removeObjectForKey:@"appleSystemTelemetryIntroduced"];
     NSMutableDictionary *rules = [@{savedIdentity : mixed} mutableCopy];
@@ -136,6 +152,18 @@ static void TestAppleSystemTransitions(void) {
             CHECK(![NSPolicy policyWithDocument:bad error:NULL]);
         }
     }
+    // An explicit saved Off choice survives validation, storage and startup.
+    NSMutableDictionary *savedOff = [legacy.document mutableCopy];
+    savedOff[@"blockAppleSystemTelemetry"] = @NO;
+    savedOff[@"appleSystemTelemetryIntroduced"] = @YES;
+    NSPolicy *validatedOff = [NSPolicy policyWithDocument:savedOff error:NULL];
+    CHECK(validatedOff && [validatedOff.document isEqual:savedOff]);
+    CHECK(NSWriteDocument(validatedOff.document, NSPolicyFile, NULL));
+    NSInvalidatePolicyCache();
+    CHECK(NSEnsurePolicy(NULL));
+    NSPolicy *restoredOff = NSReadPolicy(NULL);
+    CHECK(restoredOff && [restoredOff.document isEqual:validatedOff.document]);
+    CHECK(![restoredOff.document[@"blockAppleSystemTelemetry"] boolValue]);
     for (NSDictionary *change in @[
              @{@"allowAppleSystemProcesses" : @YES,
                @"blockAppleSystemTelemetry" : @YES},
@@ -2293,8 +2321,8 @@ static void TestSocketSettingsAndDestinations(void) {
     NSDictionary *reset = NSReadPolicy(NULL).document;
     CHECK([reset[@"filterSockets"] boolValue]);
     CHECK([reset[@"allowAppleSystemProcesses"] boolValue]);
-    CHECK(![reset[@"blockAppleSystemTelemetry"] boolValue]);
-    CHECK(![reset[@"appleSystemTelemetryIntroduced"] boolValue]);
+    CHECK([reset[@"blockAppleSystemTelemetry"] boolValue]);
+    CHECK([reset[@"appleSystemTelemetryIntroduced"] boolValue]);
     CHECK([reset[@"allowThirdPartyProcesses"] isEqual:@NO]);
     CHECK([reset[@"unattributed"] isEqual:@"allow"]);
     CHECK([reset[@"default"] isEqual:@"ask"]);

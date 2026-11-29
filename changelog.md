@@ -1,5 +1,10 @@
 ### Users coming from 2.8.8 or lower must reset / clear any existing global rules before updating (or just uninstall first).
 
+# 3.0.7
+
+- Moved Allow third-party traffic directly below Block iOS system telemetry in Firewall settings.
+- Block iOS system telemetry is now on by default for new installations and after Reset Settings or Remove Filter & Settings. Other defaults are unchanged, and updating keeps your saved choices.
+
 # 3.0.6
 
 - Added Allow third-party traffic in Firewall. Turn it on to let third-party apps connect without prompts, including apps you previously blocked. Global Rules still take priority.

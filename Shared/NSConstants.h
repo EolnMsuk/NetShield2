@@ -1,7 +1,7 @@
 #import <Foundation/Foundation.h>
 
 enum {
-    NSEngineVersion = 20055,
+    NSEngineVersion = 20056,
     NSSchemaVersion = 5,
     NSMonitorSchemaVersion = 3,
     NSExportSchemaVersion = 3,
