@@ -28,20 +28,20 @@ NetShield2/
 |   +-- NSAppStorage.h                 # Declares the serial storage queue and UIKit configuration execution registration/resumption.
 |   +-- NSAppStorage.m                 # Creates the storage queue and supplies bounded UIKit background execution for configuration work.
 |   +-- NSConfigurationCoordinator.h   # Declares configuration transactions, save receipts, recovery states, and bounded local mutation access.
-|   +-- NSConfigurationCoordinator.m   # Serializes preference operations with save receipts, durable reservations/pending records, recovery, and local execution budgets.
-|   +-- NSDashboard+Configuration.m    # Manages filter configuration, upgrades, and fallback verification. Restores expanded sections on reset and uses the raw package identifier in diagnostics.
+|   +-- NSConfigurationCoordinator.m   # Serializes preference operations with save receipts, durable reservations/pending records, recovery, and local execution budgets. Accepts a saved On state when fallback selectors are absent while leaving fallback unverified.
+|   +-- NSDashboard+Configuration.m    # Manages filter configuration, upgrades, completed-migration retry records, and fallback status. Restores expanded sections on reset and uses the raw package identifier in diagnostics.
 |   +-- NSDashboard+Internal.h         # Declares dashboard section and row enums, controller state, and shared category methods.
 |   +-- NSDashboard+Notifications.m    # Authorizes notifications and presents, defers, and answers permission requests.
 |   +-- NSDashboard+Table.m            # Renders sections and rows, dispatches taps including Support actions, and manages scrolling, activity search, and section collapse. Maps package identifiers to display names in the Support version label.
 |   +-- NSDashboard+Updates.m          # Schedules update checks and presents update options and release results.
 |   +-- NSDashboard.h                  # Declares the main dashboard controller.
 |   +-- NSDashboard.m                  # Manages the dashboard lifecycle, storage snapshots, rule editing, and transfers. Opens Support links and presents donation prompts.
-|   +-- NSFilterBootPolicy.h           # Declares boot fallback checks and migration helpers.
-|   +-- NSFilterBootPolicy.m           # Applies and verifies the stock-boot fallback setting.
+|   +-- NSFilterBootPolicy.h           # Declares typed boot fallback checks, unavailable-capability handling, and migration record helpers.
+|   +-- NSFilterBootPolicy.m           # Applies and verifies fallback when supported, reports unavailable fallback honestly, and records completed migrations.
 |   +-- NSFilterRemoval.h              # Declares verified filter removal and shared-state cleanup.
 |   +-- NSFilterRemoval.m              # Verifies preference removal before retrying shared-state cleanup.
 |   +-- NSFilterRestart.h              # Defines the filter restart interface and result states.
-|   +-- NSFilterRestart.m              # Stages, verifies, and rolls back filter restarts as needed.
+|   +-- NSFilterRestart.m              # Stages, verifies, and rolls back filter restarts as needed; requires fallback readback only when the runtime exposes its selectors.
 |   +-- NSGlobalRuleEditor.h           # Declares the global rule editor and its save callback.
 |   +-- NSGlobalRuleEditor.m           # Edits global rule conditions and actions with manual app identity entry and the app picker.
 |   +-- NSReleaseFetch.h               # Declares the bounded release fetcher and response buffer.
@@ -118,8 +118,8 @@ NetShield2/
 |   +-- NSStoreLock.m                  # Acquires and releases locks across the app and providers.
 |   +-- NSValidation.h                 # Validates stored strings, Boolean values, and unsigned integers.
 +-- Tests/
-|   +-- BootPolicyTests.m              # Tests boot fallback, verified restarts/removal, authorization, migration, and external ownership/recovery.
-|   +-- ConfigurationTests.m           # Tests save receipts/timeouts, durable recovery/reservations, and local execution budgets.
+|   +-- BootPolicyTests.m              # Tests supported and unavailable boot fallback, verified restarts/removal, authorization, migration retries, and external ownership/recovery.
+|   +-- ConfigurationTests.m           # Tests save receipts/timeouts, unavailable-fallback On-state receipts, durable recovery/reservations, and local execution budgets.
 |   +-- HardeningTests.m               # Tests decision parity, bounded storage/queues/release bodies, DNS lifetimes, and activity generations/counters.
 |   +-- RecoveryTests.m                # Tests destination safety, DNS recovery, notification retries/orphans, directional rule storage, and activity/rule clearing.
 |   +-- RegressionTests.m              # Tests rules, storage, transfers, permission and notification handling, saved filter settings, and app preference defaults, persistence, and reset.
@@ -128,6 +128,8 @@ NetShield2/
 +-- changelog.md                       # Records release history for the Sileo depiction and supplies the matching version entry for CI draft notes.
 +-- control                            # Defines the Debian package ID, dependencies, and package version used as the bundle marketing version.
 +-- depiction.json                     # Defines the Sileo header, Details, screenshots, and mirrored changelog. minVersion is the depiction schema version (0.4).
++-- plan.md                            # Plans the 3.1.0 iOS 15 Firewall compatibility fix and release metadata updates.
++-- prompt.md                          # Handoff instructions for a later session to review and execute plan.md.
 +-- layout/
 |   +-- DEBIAN/
 |       +-- postinst                   # Registers the app and defers respring until dpkg confirms the expected installed version.
@@ -170,6 +172,8 @@ NetShield2/
 | `README.md` | User guide and web depiction fallback. |
 | `LICENSE` | MIT license. |
 | `ProjectOverview.md` | Project file map, jailbreak package layouts, and supporting-file responsibilities. |
+| `plan.md` | Implementation plan for the iOS 15 Firewall setup and stock-boot behavior fix, plus the 3.1.0 release updates. |
+| `prompt.md` | Plaintext Markdown handoff prompt for a later implementation session. |
 | `.theos-toolchain/` | Local iOS 16.5 SDK and archive, Clang resource headers, Python tools, and a syntax checker. |
 | `scripts/check_objc.py` | Optional arm64 iOS 15 syntax check using the local SDK and libclang, with a package scheme selector. |
 | `scripts/test_uninstall.py` | Exercises prerm cleanup and deferred respring with mock commands. test_packaging.py invokes it when POSIX sh is available. |

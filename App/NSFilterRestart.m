@@ -18,6 +18,9 @@ NSString *const NSFilterLocalizedDescription = @"Firewall & Monitor";
 @property(nonatomic, copy) NSString *stage;
 @property(nonatomic, copy) NSDictionary *providerFailureFields;
 @property(nonatomic, copy) NSString *providerFailureDescription;
+@property(nonatomic) BOOL candidateRequiresBootPolicy;
+@property(nonatomic) BOOL providerFailureRequiresBootPolicy;
+@property(nonatomic) BOOL shouldRecordMigration;
 @property(nonatomic, strong) NSNumber *recoveryExpectedEnabled;
 @property(nonatomic, copy) void (^defaultSchedule)(NSTimeInterval, void (^)(void));
 @property(nonatomic, strong) dispatch_source_t waitTimer;
@@ -42,6 +45,20 @@ NSString *const NSFilterLocalizedDescription = @"Firewall & Monitor";
                            userInfo:@{NSLocalizedDescriptionKey : message}];
 }
 - (void)finish:(NSError *)error {
+    if (self.shouldRecordMigration) {
+        if (!error) {
+            NSError *recordError = nil;
+            NSFilterBootPolicyClaimMigration(self.migrationDefaults, self.migrationTarget, &recordError);
+            if (recordError) {
+                error = [self
+                    error:[NSString stringWithFormat:
+                                        @"Firewall is On and its current provider responded, but automatic "
+                                        @"retry tracking could not be saved: %@",
+                                        recordError.localizedDescription]];
+            }
+        }
+        self.shouldRecordMigration = NO;
+    }
     if (error) {
         NSError *first = self.originalError ?: error;
         NSString *stage = first.userInfo[@"stage"] ?: self.stage ?: @"ownership";
@@ -70,6 +87,8 @@ NSString *const NSFilterLocalizedDescription = @"Firewall & Monitor";
     self.expectedFields = nil;
     self.providerFailureFields = nil;
     self.providerFailureDescription = nil;
+    self.candidateRequiresBootPolicy = NO;
+    self.providerFailureRequiresBootPolicy = NO;
     self.recoveryExpectedEnabled = nil;
     self.ownedFingerprints = nil;
     self.generation++;
@@ -140,7 +159,8 @@ NSString *const NSFilterLocalizedDescription = @"Firewall & Monitor";
     if (self.providerFailureFields) {
         BOOL owned = self.manager.enabled && [fields isEqual:self.providerFailureFields] &&
                      [self.manager.localizedDescription isEqual:self.providerFailureDescription] &&
-                     NSFilterConfigurationValidate(self.manager.providerConfiguration, fields, YES, NULL);
+                     NSFilterConfigurationValidate(self.manager.providerConfiguration, fields,
+                                                   self.providerFailureRequiresBootPolicy, NULL);
         if (owned) {
             self.providerFailureFields = nil;
             self.providerFailureDescription = nil;
@@ -166,15 +186,37 @@ NSString *const NSFilterLocalizedDescription = @"Firewall & Monitor";
     if (!candidate) {
         return NO;
     }
+    BOOL requireBootPolicy = !NSFilterBootPolicyUnavailable(candidate);
     // Capture fields before copying; a defective copy must not redefine what
     // we expect to read back. Do this before touching the enabled preference.
     NSDictionary *fields = NSFilterConfigurationFields(candidate);
-    id copy = NSFilterConfigurationCheckedCopy(candidate, YES, error);
-    if (!copy || !NSFilterConfigurationValidate(copy, fields, YES, error)) {
+    id copy = NSFilterConfigurationCheckedCopy(candidate, requireBootPolicy, error);
+    if (!copy || !NSFilterConfigurationValidate(copy, fields, requireBootPolicy, error)) {
         return NO;
+    }
+    if (!restoring && ![self ownsLoadedConfiguration]) {
+        if (error) {
+            *error = [self error:@"Saved configuration changed before migration; configuration unchanged."];
+        }
+        return NO;
+    }
+    if (!restoring && self.migrationDefaults && self.migrationTarget.length) {
+        NSError *recordError = nil;
+        BOOL recorded =
+            NSFilterBootPolicyMigrationRecorded(self.migrationDefaults, self.migrationTarget, &recordError);
+        if (self.automaticMigration && (recordError || recorded)) {
+            if (error) {
+                *error = recordError
+                             ?: [self error:@"Automatic migration already completed for this target. "
+                                            @"Use an explicit Firewall restart to retry."];
+            }
+            return NO;
+        }
+        self.shouldRecordMigration = !recordError && !recorded;
     }
     self.candidate = copy;
     self.expectedFields = fields;
+    self.candidateRequiresBootPolicy = requireBootPolicy;
     [self rememberFields:fields
              description:restoring ? self.previousDescription : NSFilterLocalizedDescription];
     if (self.report) {
@@ -345,7 +387,8 @@ NSString *const NSFilterLocalizedDescription = @"Firewall & Monitor";
         }
         return NO;
     }
-    return NSFilterConfigurationValidate(self.manager.providerConfiguration, self.expectedFields, YES, error);
+    return NSFilterConfigurationValidate(self.manager.providerConfiguration, self.expectedFields,
+                                         self.candidateRequiresBootPolicy, error);
 }
 - (void)stageConfiguration {
     [self preferences:NO
@@ -473,6 +516,7 @@ NSString *const NSFilterLocalizedDescription = @"Firewall & Monitor";
         self.recoveryAction = NSConfigurationRecoveryProvider;
         self.providerFailureFields = NSFilterConfigurationFields(self.manager.providerConfiguration);
         self.providerFailureDescription = self.manager.localizedDescription;
+        self.providerFailureRequiresBootPolicy = self.candidateRequiresBootPolicy;
         [self
             recover:[self error:@"The enabled filter did not report its current activation's healthy control "
                                 @"provider within 15 seconds."]];

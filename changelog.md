@@ -1,5 +1,11 @@
 ### Users coming from 2.8.8 or lower must reset / clear any existing global rules before updating (or just uninstall first).
 
+# 3.1.0
+
+- Fixed Firewall setup on iOS 15. The saved Firewall switch can now stay On after reboot, even when the stock-boot fallback setting is unavailable.
+- NetShield2 now warns when it cannot verify that fallback. Network access after rebooting without the jailbreak may be unavailable.
+- Failed setup or upgrade attempts no longer block a later retry.
+
 # 3.0.7
 
 - Moved Allow third-party traffic directly below Block iOS system telemetry in Firewall settings.

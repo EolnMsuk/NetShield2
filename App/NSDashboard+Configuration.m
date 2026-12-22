@@ -190,13 +190,24 @@ static NSDictionary *NSSavedFilterFingerprint(NEFilterManager *manager) {
                         engine <= NSEngineVersion && !self.attemptedProviderUpgrade && self.policy) {
                         BOOL bootPolicy = NO;
                         BOOL readable = NSFilterBootPolicyRead(configuration, &bootPolicy, NULL);
-                        if (!readable || !bootPolicy || engine < NSEngineVersion ||
+                        BOOL migrationNeeded =
+                            !readable || !bootPolicy || engine < NSEngineVersion ||
                             self.savedSocketFiltering != [self.policy.document[@"filterSockets"] boolValue] ||
-                            ![manager.localizedDescription isEqual:NSFilterLocalizedDescription]) {
-                            self.attemptedProviderUpgrade = YES;
-                            self.automaticMigrationRequested = YES;
-                            [self changeConfiguration:NSConfigurationEnable completion:completion];
-                            return;
+                            ![manager.localizedDescription isEqual:NSFilterLocalizedDescription];
+                        if (migrationNeeded) {
+                            NSError *recordError = nil;
+                            BOOL recorded = NSFilterBootPolicyMigrationRecorded(
+                                NSUserDefaults.standardUserDefaults, NSBootMigrationTarget(self.policy),
+                                &recordError);
+                            if (recordError) {
+                                [self recordConfigurationError:recordError
+                                                     operation:@"Check automatic migration"];
+                            } else if (!recorded) {
+                                self.attemptedProviderUpgrade = YES;
+                                self.automaticMigrationRequested = YES;
+                                [self changeConfiguration:NSConfigurationEnable completion:completion];
+                                return;
+                            }
                         }
                     }
                     [self refreshTableKeepingPosition];
@@ -244,6 +255,8 @@ static NSDictionary *NSSavedFilterFingerprint(NEFilterManager *manager) {
         restart.manager = (id<NSFilterRestartManager>)manager;
         BOOL automatic = self.automaticMigrationRequested;
         self.automaticMigrationRequested = NO;
+        restart.migrationDefaults = NSUserDefaults.standardUserDefaults;
+        restart.automaticMigration = automatic;
         if (automatic) {
             restart.coordinator = [NSConfigurationCoordinator new];
             restart.coordinator.replaceIdleReservation = NO;
@@ -256,6 +269,7 @@ static NSDictionary *NSSavedFilterFingerprint(NEFilterManager *manager) {
                        [baseline isEqual:NSSavedFilterFingerprint(manager)];
             };
         }
+        __weak NSFilterRestart *weakRestart = restart;
         restart.isExternalPreferenceError = ^BOOL(NSError *error) {
             return [error.domain isEqual:NEFilterErrorDomain] &&
                    error.code == NEFilterManagerErrorConfigurationStale;
@@ -290,25 +304,7 @@ static NSDictionary *NSSavedFilterFingerprint(NEFilterManager *manager) {
             if (!policy) {
                 return nil;
             }
-            if (!restoring) {
-                NSError *claimError = nil;
-                BOOL claimed = NSFilterBootPolicyClaimMigration(NSUserDefaults.standardUserDefaults,
-                                                                NSBootMigrationTarget(policy), &claimError);
-                if (claimError || (automatic && !claimed)) {
-                    if (error) {
-                        *error = claimError
-                                     ?: [NSError errorWithDomain:@"NetShield2.Configuration"
-                                                            code:1
-                                                        userInfo:@{
-                                                            NSLocalizedDescriptionKey :
-                                                                @"Automatic migration already attempted for "
-                                                                @"this target. Use an explicit Firewall "
-                                                                @"restart while jailbroken to retry."
-                                                        }];
-                    }
-                    return nil;
-                }
-            }
+            weakRestart.migrationTarget = NSBootMigrationTarget(policy);
             NEFilterProviderConfiguration *configuration =
                 previous ? NSFilterConfigurationCheckedCopy(previous, NO, error)
                          : [NEFilterProviderConfiguration new];
@@ -328,7 +324,7 @@ static NSDictionary *NSSavedFilterFingerprint(NEFilterManager *manager) {
             vendor[@"engine"] = @(NSEngineVersion);
             vendor[@"activation"] = NSUUID.UUID.UUIDString;
             configuration.vendorConfiguration = vendor;
-            if (!NSFilterBootPolicyApply(configuration, error)) {
+            if (!NSFilterBootPolicyApplyWhenAvailable(configuration, error)) {
                 return nil;
             }
             return configuration;

@@ -25,6 +25,9 @@ typedef NS_ENUM(NSInteger, NSFilterRestartState) {
 @interface NSFilterRestart : NSObject
 @property(nonatomic, strong) id<NSFilterRestartManager> manager;
 @property(nonatomic, strong) NSConfigurationCoordinator *coordinator;
+@property(nonatomic, strong) NSUserDefaults *migrationDefaults;
+@property(nonatomic, copy) NSString *migrationTarget;
+@property(nonatomic) BOOL automaticMigration;
 @property(nonatomic, copy) BOOL (^acceptInitialState)(void);
 @property(nonatomic, copy) BOOL (^isExternalPreferenceError)(NSError *);
 @property(nonatomic, copy) id (^configuration)(id previous, BOOL restoring, NSError **error);

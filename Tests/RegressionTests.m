@@ -2391,7 +2391,7 @@ static void TestAppPreferences(void) {
     NSString *migrationTarget =
         [NSString stringWithFormat:@"boot-policy-1/test-os/rootless/%ld/sockets=1", (long)NSEngineVersion];
     CHECK(NSFilterBootPolicyClaimMigration(defaults, migrationTarget, NULL));
-    CHECK([[defaults arrayForKey:@"NSBootPolicyAutomaticAttempts"] containsObject:migrationTarget]);
+    CHECK([[defaults arrayForKey:@"NSBootPolicyCompletedMigrations"] containsObject:migrationTarget]);
     NSResetAppPreferences(defaults, domain);
     CHECK([defaults persistentDomainForName:domain].count == 0);
     NSUserDefaults *reloaded = [[NSUserDefaults alloc] initWithSuiteName:domain];
@@ -2401,7 +2401,7 @@ static void TestAppPreferences(void) {
     }
     CHECK(![reloaded objectForKey:@"hiddenRuleIdentities"]);
     CHECK(![reloaded objectForKey:NSUpdateCheckLastAttemptKey]);
-    CHECK(![reloaded objectForKey:@"NSBootPolicyAutomaticAttempts"]);
+    CHECK(![reloaded objectForKey:@"NSBootPolicyCompletedMigrations"]);
     CHECK([NSUpdateCheckMode(reloaded) isEqual:NSUpdateCheckDaily]);
     CHECK(NSAutomaticUpdateCheckDue(reloaded, now));
     CHECK(NSFilterBootPolicyClaimMigration(reloaded, migrationTarget, NULL));

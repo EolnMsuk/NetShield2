@@ -277,7 +277,7 @@ static void CheckBootConfigurationLockAvailable(void) {
             if (test.configureCandidate) {
                 test.configureCandidate(configuration, restoring);
             }
-            if (!NSFilterBootPolicyApply(configuration, error)) {
+            if (!NSFilterBootPolicyApplyWhenAvailable(configuration, error)) {
                 return nil;
             }
             return configuration;
@@ -385,14 +385,26 @@ static void TestBootAdapter(void) {
     NSDictionary *fields = NSFilterConfigurationFields(configuration);
     configuration.vendorConfiguration = BootConfig(@"other-activation", YES).vendorConfiguration;
     CHECK(!NSFilterConfigurationValidate(configuration, fields, YES, NULL));
+
+    BootConfiguration *unavailable = BootConfig(@"ios15-style", YES);
+    unavailable.missingGetter = YES;
+    unavailable.missingSetter = YES;
+    NSError *error = nil;
+    CHECK(NSFilterBootPolicyUnavailable(unavailable));
+    CHECK(NSFilterBootPolicyApplyWhenAvailable(unavailable, &error) && !error);
+    BOOL unknown = YES;
+    CHECK(!NSFilterBootPolicyRead(unavailable, &unknown, NULL) && unknown);
+    CHECK(!NSFilterConfigurationCheckedCopy(unavailable, YES, NULL));
+    CHECK(NSFilterConfigurationCheckedCopy(unavailable, NO, NULL));
+    CHECK([NSFilterBootPolicyStatus(unavailable, YES) containsString:@"unverified"]);
 }
 
 static void TestBootPreflight(void) {
-    for (NSUInteger mode = 0; mode < 8; mode++) {
+    for (NSUInteger mode = 0; mode < 9; mode++) {
         BootFixture *test = [BootFixture new];
         test.configureCandidate = ^(BootConfiguration *configuration, BOOL restoring) {
-            configuration.missingGetter = mode == 0;
-            configuration.missingSetter = mode == 1;
+            configuration.missingGetter = mode == 0 || mode == 8;
+            configuration.missingSetter = mode == 1 || mode == 8;
             configuration.wrongGetterType = mode == 2;
             configuration.wrongSetterType = mode == 3;
             configuration.rejectSetter = mode == 4;
@@ -401,6 +413,13 @@ static void TestBootPreflight(void) {
             configuration.changeScopeOnCopy = mode == 7;
         };
         [test run];
+        if (mode == 0 || mode == 1 || mode == 8) {
+            CHECK(!test.result && test.manager.savedEnabled && !test.manager.saved.bootPolicy);
+            CHECK(test.restart.state == NSFilterRestartEnabledVerified);
+            CHECK([NSFilterBootPolicyStatus(test.manager.saved, YES) containsString:@"unverified"]);
+            [test checkStaleCallbacks];
+            continue;
+        }
         CHECK(test.result && test.manager.saves == 0 && test.manager.savedEnabled);
         CHECK(test.restart.state == NSFilterRestartUnchanged);
         CHECK([test.manager.saved.vendorConfiguration[@"activation"] isEqual:@"old"]);
@@ -851,7 +870,8 @@ static void TestBootRemoval(void) {
 static void TestBootMigrationRetries(void) {
     BootDefaults *defaults = [BootDefaults new];
     CHECK(NSFilterBootPolicyClaimMigration(defaults, @"build/sockets-on", NULL));
-    // New dashboard/app instance, same persisted target, no retry after failure.
+    CHECK(NSFilterBootPolicyMigrationRecorded(defaults, @"build/sockets-on", NULL));
+    // Completed work suppresses another automatic attempt until the target changes.
     for (NSUInteger load = 0; load < 5; load++) {
         NSError *error = nil;
         CHECK(!NSFilterBootPolicyClaimMigration(defaults, @"build/sockets-on", &error) && !error);
@@ -871,6 +891,46 @@ static void TestBootMigrationRetries(void) {
     CHECK(!NSFilterBootPolicyClaimMigration(full, @"another", &error) && error);
     CHECK(!NSFilterBootPolicyClaimMigration(full, @"0", NULL));
     CHECK([full.record count] == 32);
+
+    NSError *fullError = nil;
+    CHECK(!NSFilterBootPolicyMigrationRecorded(full, @"new-target", &fullError) && fullError);
+}
+
+static void TestMigrationRetryAfterTransactionFailure(void) {
+    BootDefaults *defaults = [BootDefaults new];
+    BootFixture *failed = [BootFixture new];
+    failed.restart.migrationDefaults = defaults;
+    failed.restart.migrationTarget = @"build/sockets-on";
+    failed.restart.automaticMigration = YES;
+    failed.manager.failingSaves = [NSSet setWithObject:@2];
+    [failed run];
+    CHECK(failed.result);
+    CHECK(!NSFilterBootPolicyMigrationRecorded(defaults, @"build/sockets-on", NULL));
+
+    BootFixture *retry = [BootFixture new];
+    retry.restart.migrationDefaults = defaults;
+    retry.restart.migrationTarget = @"build/sockets-on";
+    retry.restart.automaticMigration = YES;
+    [retry run];
+    CHECK(!retry.result && retry.manager.savedEnabled);
+    CHECK(NSFilterBootPolicyMigrationRecorded(defaults, @"build/sockets-on", NULL));
+
+    BootDefaults *completed = [BootDefaults new];
+    CHECK(NSFilterBootPolicyClaimMigration(completed, @"build/sockets-on", NULL));
+    BootFixture *automaticDuplicate = [BootFixture new];
+    automaticDuplicate.restart.migrationDefaults = completed;
+    automaticDuplicate.restart.migrationTarget = @"build/sockets-on";
+    automaticDuplicate.restart.automaticMigration = YES;
+    [automaticDuplicate run];
+    CHECK(automaticDuplicate.result && automaticDuplicate.manager.saves == 0);
+
+    // A user-requested restart remains available when automatic deduplication
+    // says this target was already completed.
+    BootFixture *explicitRetry = [BootFixture new];
+    explicitRetry.restart.migrationDefaults = completed;
+    explicitRetry.restart.migrationTarget = @"build/sockets-on";
+    [explicitRetry run];
+    CHECK(!explicitRetry.result && explicitRetry.manager.savedEnabled);
 }
 
 static void TestExternalConfigurationReplacement(void) {
@@ -936,6 +996,7 @@ void NSRunBootPolicyTests(void) {
     TestBootTimeouts();
     TestBootRemoval();
     TestBootMigrationRetries();
+    TestMigrationRetryAfterTransactionFailure();
     NSLog(@"Passed injected boot-policy adapter, transaction, recovery, removal and migration checks (no "
           @"device proof)");
 }

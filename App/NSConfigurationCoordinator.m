@@ -922,6 +922,12 @@ static void NSDeliverPreferenceCallback(void (^work)(void)) {
             if (![manager respondsToSelector:@selector(isEnabled)] || ![manager isEnabled]) {
                 return YES;
             }
+            // The policy selector pair is private and absent on some runtimes.
+            // The receipt can still prove the saved On state there, but the
+            // stock-boot fallback remains unknown and is reported as such.
+            if (NSFilterBootPolicyUnavailable(provider)) {
+                return YES;
+            }
             BOOL fallback = NO;
             if (!NSFilterBootPolicyRead(provider, &fallback, error)) {
                 return NO;

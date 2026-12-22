@@ -28,6 +28,7 @@ static BOOL ConfigurationIsReserved(void) {
 @property(nonatomic, strong) NSMutableArray *callbacks;
 @property(nonatomic) NSUInteger writes;
 @property(nonatomic, strong) ReceiptConfiguration *providerConfiguration;
+@property(nonatomic, getter=isEnabled) BOOL enabled;
 @end
 @implementation ControlledPreferences
 - (instancetype)init {
@@ -149,6 +150,27 @@ static void TestCommittedSaveReceipt(void) {
     void (^removeCallback)(NSError *) = manager.callbacks.lastObject;
     removeCallback(nil);
     REQUIRE(deliveries == 3 && manager.writes == 3 && ConfigurationIsReserved());
+    [owner finish];
+    [manager.callbacks removeAllObjects];
+}
+
+static void TestUnavailableBootPolicySaveReceipt(void) {
+    NSConfigurationCoordinator *owner = [NSConfigurationCoordinator new];
+    ControlledPreferences *manager = [ControlledPreferences new];
+    manager.providerConfiguration = [ReceiptConfiguration new];
+    manager.enabled = YES;
+    REQUIRE([owner begin:NULL]);
+    __block NSError *saveError = nil;
+    [owner save:manager
+        completion:^(NSError *error) {
+            saveError = error;
+        }];
+    // Receipt verification still accepts the saved On state when this runtime
+    // has no supported way to inspect the stock-boot fallback.
+    REQUIRE(manager.writes == 1 && !owner.acknowledgementError);
+    void (^saved)(NSError *) = manager.callbacks.lastObject;
+    saved(nil);
+    REQUIRE(!saveError);
     [owner finish];
     [manager.callbacks removeAllObjects];
 }
@@ -644,6 +666,7 @@ void NSRunConfigurationTests(void) {
     TestLocalExecutionBudget();
     TestDurableRecovery();
     TestCommittedSaveReceipt();
+    TestUnavailableBootPolicySaveReceipt();
     TestLateSaveReceipt();
     TestAcknowledgedSaveWithLostProbe();
     for (NSUInteger kind = 0; kind < 3; kind++) {

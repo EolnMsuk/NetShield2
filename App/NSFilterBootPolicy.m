@@ -48,6 +48,18 @@ static BOOL NSBootPolicyCapability(id configuration, NSError **error) {
     return YES;
 }
 
+BOOL NSFilterBootPolicyUnavailable(id configuration) {
+    if (!configuration) {
+        return NO;
+    }
+    @try {
+        return ![configuration respondsToSelector:@selector(disableDefaultDrop)] ||
+               ![configuration respondsToSelector:@selector(setDisableDefaultDrop:)];
+    } @catch (NSException *exception) {
+        return NO;
+    }
+}
+
 BOOL NSFilterBootPolicyRead(id configuration, BOOL *value, NSError **error) {
     @try {
         if (!NSBootPolicyCapability(configuration, error)) {
@@ -80,6 +92,16 @@ BOOL NSFilterBootPolicyApply(id configuration, NSError **error) {
         return NSBootPolicyFail(error, NSFilterBootPolicyReadbackFailed,
                                 @"The boot-policy setter was rejected; the candidate cannot be enabled.");
     }
+}
+
+BOOL NSFilterBootPolicyApplyWhenAvailable(id configuration, NSError **error) {
+    if (error) {
+        *error = nil;
+    }
+    if (NSFilterBootPolicyUnavailable(configuration)) {
+        return YES;
+    }
+    return NSFilterBootPolicyApply(configuration, error);
 }
 
 NSDictionary *NSFilterConfigurationFields(id configuration) {
@@ -216,8 +238,8 @@ NSString *NSFilterBootPolicyStatus(id configuration, BOOL loaded) {
     }
     BOOL value = NO;
     if (!NSFilterBootPolicyRead(configuration, &value, NULL)) {
-        return @"Fallback policy unavailable or unreadable on this runtime. Leaving Firewall on may "
-               @"prevent networking after a stock reboot.";
+        return @"Stock-boot fallback unavailable or unreadable. Firewall can stay On, but network access "
+               @"after a stock reboot is unverified and may be unavailable.";
     }
     if (!value) {
         return @"The saved filter has not migrated to the fallback policy. "
@@ -228,7 +250,7 @@ NSString *NSFilterBootPolicyStatus(id configuration, BOOL loaded) {
 }
 
 BOOL NSFilterBootPolicyClaimMigration(NSUserDefaults *defaults, NSString *target, NSError **error) {
-    NSString *key = @"NSBootPolicyAutomaticAttempts";
+    NSString *key = @"NSBootPolicyCompletedMigrations";
     id raw = [defaults objectForKey:key];
     NSArray *saved = [raw isKindOfClass:NSArray.class] ? raw : @[];
     BOOL valid =
@@ -241,9 +263,10 @@ BOOL NSFilterBootPolicyClaimMigration(NSUserDefaults *defaults, NSString *target
         [unique addObject:claim];
     }
     if (!valid) {
-        return NSBootPolicyFail(error, NSFilterBootPolicyMigrationLatchFailed,
-                                @"Migration claims are malformed; configuration unchanged. Export saved "
-                                @"rules before an explicit settings reset.");
+        return NSBootPolicyFail(
+            error, NSFilterBootPolicyMigrationLatchFailed,
+            @"Completed migration records are malformed; configuration unchanged. Export saved "
+            @"rules before an explicit settings reset.");
     }
     if ([saved containsObject:target]) {
         return NO;
@@ -251,7 +274,7 @@ BOOL NSFilterBootPolicyClaimMigration(NSUserDefaults *defaults, NSString *target
     // Bound storage without evicting claims and creating a retry cycle.
     if (saved.count >= 32) {
         return NSBootPolicyFail(error, NSFilterBootPolicyMigrationLatchFailed,
-                                @"Migration attempt storage is full. This new target cannot be recorded; "
+                                @"Completed migration storage is full. This target cannot be recorded; "
                                 @"configuration unchanged.");
     }
     @try {
@@ -263,5 +286,31 @@ BOOL NSFilterBootPolicyClaimMigration(NSUserDefaults *defaults, NSString *target
         // A failed attempt record must never authorize automatic mutation.
     }
     return NSBootPolicyFail(error, NSFilterBootPolicyMigrationLatchFailed,
-                            @"The migration attempt could not be recorded. Configuration unchanged.");
+                            @"The completed migration could not be recorded. Configuration unchanged.");
+}
+
+BOOL NSFilterBootPolicyMigrationRecorded(NSUserDefaults *defaults, NSString *target, NSError **error) {
+    NSString *key = @"NSBootPolicyCompletedMigrations";
+    id raw = [defaults objectForKey:key];
+    NSArray *saved = [raw isKindOfClass:NSArray.class] ? raw : @[];
+    BOOL valid = defaults && (!raw || [raw isKindOfClass:NSArray.class]) && saved.count <= 32 &&
+                 NSBoundedString(target, 512, YES);
+    NSMutableSet *unique = [NSMutableSet new];
+    for (id claim in saved) {
+        if (!NSBoundedString(claim, 512, YES) || [unique containsObject:claim]) {
+            valid = NO;
+        }
+        [unique addObject:claim];
+    }
+    if (!valid) {
+        return NSBootPolicyFail(error, NSFilterBootPolicyMigrationLatchFailed,
+                                @"Completed migration records are malformed; configuration unchanged.");
+    }
+    BOOL recorded = [saved containsObject:target];
+    if (!recorded && saved.count >= 32) {
+        return NSBootPolicyFail(error, NSFilterBootPolicyMigrationLatchFailed,
+                                @"Completed migration storage is full. This target cannot be recorded; "
+                                @"configuration unchanged.");
+    }
+    return recorded;
 }

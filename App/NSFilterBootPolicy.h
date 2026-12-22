@@ -12,6 +12,11 @@ typedef NS_ENUM(NSInteger, NSFilterBootPolicyError) {
 // copy retention and persistence are checked separately.
 FOUNDATION_EXPORT BOOL NSFilterBootPolicyRead(id configuration, BOOL *value, NSError **error);
 FOUNDATION_EXPORT BOOL NSFilterBootPolicyApply(id configuration, NSError **error);
+// A missing private selector is an unsupported capability, not a
+// verified fallback. Candidates may still be saved, but their fallback stays
+// unknown and must be shown as such to the user.
+FOUNDATION_EXPORT BOOL NSFilterBootPolicyUnavailable(id configuration);
+FOUNDATION_EXPORT BOOL NSFilterBootPolicyApplyWhenAvailable(id configuration, NSError **error);
 FOUNDATION_EXPORT NSDictionary *NSFilterBootPolicyReport(id configuration);
 FOUNDATION_EXPORT NSString *NSFilterBootPolicyStatus(id configuration, BOOL loaded);
 
@@ -25,7 +30,9 @@ FOUNDATION_EXPORT BOOL NSFilterConfigurationValidate(id configuration, NSDiction
 FOUNDATION_EXPORT id NSFilterConfigurationCheckedCopy(id configuration, BOOL requireBootPolicy,
                                                       NSError **error);
 
-// Persist a claim before an automatic migration. Repeated loads/relaunches for
-// the same target do not retry it; an explicit user restart remains available.
+// Record completed migrations only after a transaction succeeds. Failed or
+// interrupted work remains retryable because it is never durably recorded.
 FOUNDATION_EXPORT BOOL NSFilterBootPolicyClaimMigration(NSUserDefaults *defaults, NSString *target,
                                                         NSError **error);
+FOUNDATION_EXPORT BOOL NSFilterBootPolicyMigrationRecorded(NSUserDefaults *defaults, NSString *target,
+                                                           NSError **error);
