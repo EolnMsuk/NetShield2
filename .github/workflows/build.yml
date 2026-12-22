@@ -1,4 +1,5 @@
 name: Build NetShield2
+
 on:
   workflow_dispatch:
   push:
@@ -7,13 +8,45 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
+  checks:
+    name: Pre-flight checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Validate release inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/test_packaging.py
+          python3 scripts/test_signing_identity.py
+          python3 scripts/test_macho.py
+          node scripts/test_prepare_draft.cjs
+          sh -n layout/DEBIAN/postinst
+          sh -n layout/DEBIAN/prerm
+      - name: Check Objective-C formatting
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/netshield-format"
+          "$RUNNER_TEMP/netshield-format/bin/pip" install clang-format==19.1.7
+          python3 scripts/check_format.py "$RUNNER_TEMP/netshield-format/bin/clang-format"
+
   build:
     name: Build ${{ matrix.scheme }}
+    needs: checks
     runs-on: macos-15
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         scheme: [rootless, roothide, rootful]
         include:
@@ -69,24 +102,9 @@ jobs:
           printf '%s  %s\n' "$SDK_SHA256" "$RUNNER_TEMP/ios-sdk.tar.xz" | shasum -a 256 -c -
           tar -xJf "$RUNNER_TEMP/ios-sdk.tar.xz" -C "$THEOS/sdks"
           test -d "$THEOS/sdks/iPhoneOS16.5.sdk"
-      - name: Validate release inputs
+      - name: Validate scheme inputs
         shell: bash
-        run: |
-          set -euo pipefail
-          python3 scripts/validate.py --scheme "$PACKAGE_VARIANT"
-          python3 scripts/test_packaging.py
-          python3 scripts/test_signing_identity.py
-          python3 scripts/test_macho.py
-          node scripts/test_prepare_draft.cjs
-          sh -n layout/DEBIAN/postinst
-          sh -n layout/DEBIAN/prerm
-      - name: Check Objective-C formatting
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/netshield-format"
-          "$RUNNER_TEMP/netshield-format/bin/pip" install clang-format==19.1.7
-          python3 scripts/check_format.py "$RUNNER_TEMP/netshield-format/bin/clang-format"
+        run: python3 scripts/validate.py --scheme "$PACKAGE_VARIANT"
       - name: Run native regression tests
         run: python3 scripts/test.py
       - name: Run shared-code ASan and UBSan regressions
@@ -171,3 +189,6 @@ jobs:
             if (!body) throw new Error(`Missing changelog entry for ${version}`);
             await require('./scripts/prepare_draft.cjs').prepareDraft({github, context, core,
               version, packageId, changelog: body});
+```[cite: 1]
+
+If GitHub's `macos-15` arm64 pool still throws acquisition errors even at `max-parallel: 1`, the only remaining runner-level knob is swapping `runs-on: macos-15` to `macos-latest` or a single-job build that loops over all three schemes on one acquired VM (so you only have to win the runner lottery **once** per push instead of three times).
