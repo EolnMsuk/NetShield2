@@ -1,6 +1,11 @@
+# 3.1.2
+
+- Fixed icon / banner / screenshots from not showing on Sileo (was building on a private repo to avoid the action runner hangs from github macOS high demand).
+
 # 3.1.1
 
-- Debloated duplicate screenshots and fixed an issue that might have caused Sileo package from not showing banner / icon.
+- Debloated duplicate screenshots in deb build (deb is now only 3mb instead of 10mb)
+- Updated the screenshot within the readme.md to include the new options.
 
 # 3.1.0
 
