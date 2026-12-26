@@ -30,6 +30,7 @@ A customizable firewall & live network monitor with actionable notifications for
 
 - **Rebuild Icon Cache:** Using "Rebuild Icon Cache" while not jailbroken will disable the Firewall, remaining off until re-enabled from the NetShield2 settings (while jailbroken).
 - **Coverage Gap:** When a user enables the firewall / filter sockets, then reboots userspace, the first 10-30 seconds will allow all processes to access internet (while NetShield2 loads). This behavior is intentional, fixing it would cause regression to non jailbroken states.
+- **iOS 15 Users:** Users on iOS 15 will lose internet if firewall is left on during a reboot / shutdown. Internet will return once the user re-jailbreaks. To avoid this issue, disable firewall before shutting down / rebooting. The feature that disables the firewall while not jailbroken is not available on iOS 15.
 
 ## Support the Developer
 
