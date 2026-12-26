@@ -1,4 +1,6 @@
-### Users coming from 2.8.8 or lower must reset / clear any existing global rules before updating (or just uninstall first).
+# 3.1.1
+
+- Debloated duplicate screenshots and fixed an issue that might have caused Sileo package from not showing banner / icon.
 
 # 3.1.0
 
