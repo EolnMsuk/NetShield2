@@ -2,7 +2,7 @@
 
 A customizable firewall & live network monitor with actionable notifications for jailbroken iOS 15 16 17 18 devices. Unlike [NetFence](https://havoc.app/package/netfence), the new [**NetShield2**](https://github.com/EolnMsuk/NetShield2/) is a system wide content filter, which does not require app injection to function.
 
-<img width="600" alt="SS" src="https://github.com/user-attachments/assets/0dd2fb6c-1b08-4e95-810f-6fb6af3266a4" />
+<img width="600" alt="SS" src="https://github.com/user-attachments/assets/0ef456a1-67e7-4c26-ac2b-4db52a75f189" />
 
 ## Get started
 
