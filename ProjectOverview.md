@@ -128,8 +128,6 @@ NetShield2/
 +-- changelog.md                       # Records release history for the Sileo depiction and supplies the matching version entry for CI draft notes.
 +-- control                            # Defines the Debian package ID, dependencies, and package version used as the bundle marketing version.
 +-- depiction.json                     # Defines the Sileo header, Details, screenshots, and mirrored changelog. minVersion is the depiction schema version (0.4).
-+-- plan.md                            # Plans the 3.1.0 iOS 15 Firewall compatibility fix and release metadata updates.
-+-- prompt.md                          # Handoff instructions for a later session to review and execute plan.md.
 +-- layout/
 |   +-- DEBIAN/
 |       +-- postinst                   # Registers the app and defers respring until dpkg confirms the expected installed version.
