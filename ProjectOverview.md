@@ -10,7 +10,7 @@ NetShield2 is a firewall, network monitor, and content filter for jailbroken iOS
 | --- | --- | --- | --- |
 | rootless | `rootless` | `iphoneos-arm64` | `var/jb/Applications/NetShield2.app` |
 | RootHide | `roothide` | `iphoneos-arm64e` | `Applications/NetShield2.app` |
-| rootful | empty string | `iphoneos-arm` | `Applications/NetShield2.app` |
+| rootful | NA | `iphoneos-arm` | `Applications/NetShield2.app` |
 
 ## Project file map
 
