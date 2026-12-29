@@ -1,10 +1,6 @@
-# 3.1.3
-
-- Connections from unidentified apps now default to Ask: they will prompt you for permission instead of being allowed automatically.
-
 # 3.1.2
 
-- Fixed icon / banner / screenshots from not showing on Sileo (was building on a private repo to avoid the action runner hangs from github macOS high demand).
+- An update to attempt to fix icon / banner / screenshots from not showing on Sileo (turns out it was the repo not my code).
 
 # 3.1.1
 
