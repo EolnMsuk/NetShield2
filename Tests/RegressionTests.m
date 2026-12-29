@@ -78,7 +78,7 @@ static void TestPolicyAndCache(void) {
     CHECK([first.document[@"filterSockets"] boolValue]);
     CHECK([first.document[@"allowAppleSystemProcesses"] boolValue]);
     CHECK([first.document[@"default"] isEqual:@"ask"]);
-    CHECK([first.document[@"unattributed"] isEqual:@"ask"]);
+    CHECK([first.document[@"unattributed"] isEqual:@"allow"]);
     CHECK([first.document[@"rules"] count] == 0 && [first.document[@"globalRules"] count] == 0);
     NSFlowEvaluation telemetry = [first evaluateIdentity:NSAppleSystemTelemetryIdentities().firstObject
                                                direction:NSFlowDirectionOutbound
@@ -1876,7 +1876,7 @@ static NSArray<NSDictionary *> *PublishUnidentifiedRequests(NSPermissionQueue *q
 
 static void TestUnidentifiedExactRules(void) {
     NSMutableDictionary *legacy = [[NSPolicy defaultDocument] mutableCopy];
-    CHECK([legacy[@"unattributed"] isEqual:@"ask"]);
+    CHECK([legacy[@"unattributed"] isEqual:@"allow"]);
     legacy[@"schema"] = @3;
     legacy[@"unattributed"] = @"block";
     CHECK(NSWriteDocument(legacy, NSPolicyFile, NULL));
@@ -2324,7 +2324,7 @@ static void TestSocketSettingsAndDestinations(void) {
     CHECK([reset[@"blockAppleSystemTelemetry"] boolValue]);
     CHECK([reset[@"appleSystemTelemetryIntroduced"] boolValue]);
     CHECK([reset[@"allowThirdPartyProcesses"] isEqual:@NO]);
-    CHECK([reset[@"unattributed"] isEqual:@"ask"]);
+    CHECK([reset[@"unattributed"] isEqual:@"allow"]);
     CHECK([reset[@"default"] isEqual:@"ask"]);
     CHECK([reset[@"rules"] count] == 0 && [reset[@"globalRules"] count] == 0);
     CHECK([reset[@"ruleDestinations"] count] == 0 && [reset[@"globalDomainAddresses"] count] == 0 &&

@@ -55,7 +55,7 @@ static NSString *NSAppActionForDirection(id value, NSFlowDirection direction) {
         @"schema" : @(NSSchemaVersion),
         @"revision" : NSUUID.UUID.UUIDString,
         @"default" : @"ask",
-        @"unattributed" : @"ask",
+        @"unattributed" : @"allow",
         @"rules" : @{},
         @"globalRules" : @{},
         @"ruleSetEpoch" : NSUUID.UUID.UUIDString,
