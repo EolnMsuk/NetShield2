@@ -1,6 +1,6 @@
 # 3.1.2
 
-- Fixed icon / banner / screenshots from not showing on Sileo (was building on a private repo to avoid the action runner hangs from github macOS high demand).
+- Attempted to fix Sileo not showing banner/icon/screenshots etc (might be repo issue).
 
 # 3.1.1
 
